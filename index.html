@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#101a29">
+<title>HORIZONTAL BALANCE — 2-Axis Trainer</title>
+<style>
+:root{--bg:#0b1421;--panel:#132235;--panel2:#1a2d43;--line:#29445d;--text:#edf5fb;--muted:#91a8ba;--lime:#c5f36b;--cyan:#53d5e8;--yellow:#ffd166;--red:#ff6b6b}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -10%,#203a52 0,#0b1421 55%);color:var(--text);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif;min-height:100vh}
+.app{max-width:760px;margin:auto;padding:16px 14px 32px}.top{display:flex;justify-content:space-between;align-items:center;gap:12px}.brand{font-weight:850;letter-spacing:.12em;font-size:14px}.sub{color:var(--muted);font-size:10px;letter-spacing:.18em;margin-top:3px}.pill{border:1px solid #416078;color:var(--lime);padding:6px 10px;border-radius:99px;font-size:11px;font-weight:700}
+h1{font-size:clamp(23px,5vw,32px);margin:22px 0 5px;letter-spacing:-.04em}.lead{color:var(--muted);font-size:13px;margin:0 0 16px;line-height:1.6}
+.panel{background:linear-gradient(145deg,rgba(24,43,63,.96),rgba(15,29,45,.96));border:1px solid var(--line);border-radius:18px;padding:14px;margin:12px 0;box-shadow:0 12px 35px #0003}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.between{justify-content:space-between}.stat{flex:1;min-width:90px;background:#0d1a29;border:1px solid #233b51;border-radius:12px;padding:10px}.label{font-size:10px;color:var(--muted);letter-spacing:.12em}.value{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;margin-top:3px}.unit{font-size:12px;color:var(--muted);font-weight:500}
+button,select{font:inherit}button{border:1px solid #42627b;background:#203950;color:var(--text);border-radius:11px;padding:11px 14px;font-weight:700;cursor:pointer}button.primary{background:var(--lime);border-color:var(--lime);color:#14202b}button.secondary{background:#14283b}button:disabled{opacity:.4;cursor:not-allowed}select{background:#102033;color:var(--text);border:1px solid #35516a;border-radius:10px;padding:10px;min-width:0;flex:1}
+.tabs{display:flex;gap:7px;flex-wrap:wrap}.tab{flex:1;min-width:100px}.tab.active{border-color:var(--lime);color:var(--lime);background:#263b35}
+.track-wrap{background:#0a1725;border:1px solid #29445d;border-radius:16px;padding:10px;overflow:hidden}
+canvas{display:block;width:100%;height:auto;touch-action:pan-y}
+.hint{font-size:12px;color:var(--muted);line-height:1.6}.status{font-size:12px;color:var(--cyan);font-weight:700}.bar{height:8px;background:#0a1725;border-radius:99px;overflow:hidden;margin-top:7px}.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--cyan),var(--lime));border-radius:99px}
+.metrics{display:grid;grid-template-columns:1fr 1fr;gap:9px}.metric{background:#0d1a29;padding:10px;border-radius:11px;border:1px solid #233b51}.metric strong{display:block;font-size:19px;margin-top:4px}
+.hidden{display:none!important}.small{font-size:11px;color:var(--muted)}.section-title{font-size:13px;font-weight:800;letter-spacing:.08em;margin-bottom:10px}
+footer{font-size:10px;color:#7890a4;line-height:1.6;margin:18px 4px}
+#toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#eaf5fc;color:#102033;padding:10px 16px;border-radius:99px;font-size:12px;font-weight:800;box-shadow:0 8px 30px #0005;display:none;z-index:5}
+@media(min-width:620px){.app{padding-top:24px}.gamegrid{display:grid;grid-template-columns:1.2fr .8fr;gap:12px;align-items:start}.gamegrid .panel{margin:0}}
+</style>
+</head>
+<body>
+<div class="app">
+ <div class="top"><div><div class="brand">HORIZONTAL BALANCE</div><div class="sub">2-AXIS TRAINING & CHALLENGE</div></div><div class="pill">PROTOTYPE V1</div></div>
+ <h1>水平を、ゲームで身につける。</h1>
+ <p class="lead">スマホの傾きを2軸で計測。水平を保つとボールが前進し、コースを攻略します。</p>
+
+ <div class="panel">
+  <div class="row between"><div class="section-title">PLAY MODE</div><div class="status" id="sensorStatus">センサー未接続</div></div>
+  <div class="tabs">
+   <button class="tab active" data-mode="training">基礎トレーニング</button>
+   <button class="tab" data-mode="course">コースチャレンジ</button>
+  </div>
+  <div class="row" style="margin-top:12px">
+   <select id="challenge">
+    <option value="x">左右バランス（X軸）</option>
+    <option value="y">前後バランス（Y軸）</option>
+    <option value="xy">2軸同時バランス</option>
+   </select>
+   <select id="level">
+    <option value="0">LEVEL 1・やさしい</option><option value="1">LEVEL 2・標準</option><option value="2">LEVEL 3・チャレンジ</option>
+   </select>
+  </div>
+  <div class="row" style="margin-top:12px">
+   <button class="primary" id="sensorBtn">センサーを接続</button>
+   <button id="calibrateBtn">水平を校正</button>
+   <button class="secondary" id="simBtn">デモ操作 ON</button>
+  </div>
+  <p class="hint" style="margin:10px 0 0">まずスマホを安定した水平な状態に置き、「水平を校正」を押してください。実機センサーが使えない場合はデモ操作で画面を確認できます。</p>
+ </div>
+
+ <div class="gamegrid">
+  <div class="panel">
+   <div class="row between"><div class="section-title" id="stageName">TRAINING / LEVEL 1</div><div class="status" id="gameState">READY</div></div>
+   <div class="track-wrap"><canvas id="game" width="600" height="600" aria-label="俯瞰ゲーム画面"></canvas></div>
+   <div class="row between" style="margin-top:12px">
+    <button class="primary" id="startBtn">スタート</button><button id="resetBtn">リセット</button>
+   </div>
+   <p class="hint" id="gameHint">目標：許容範囲内で水平を保ち、制限時間を達成しよう。</p>
+  </div>
+  <div>
+   <div class="panel">
+    <div class="section-title">LIVE ANGLE</div>
+    <div class="metrics">
+     <div class="metric"><div class="label">左右 X</div><strong id="xVal">0.0°</strong></div>
+     <div class="metric"><div class="label">前後 Y</div><strong id="yVal">0.0°</strong></div>
+     <div class="metric"><div class="label">水平維持率</div><strong id="rate">—%</strong></div>
+     <div class="metric"><div class="label">残り時間</div><strong id="time">—</strong></div>
+    </div>
+    <div style="margin-top:14px"><div class="row between"><span class="label">BALANCE QUALITY</span><b id="quality">待機中</b></div><div class="bar"><i id="qualityBar"></i></div></div>
+   </div>
+   <div class="panel">
+    <div class="section-title">RESULT / REPLAY</div>
+    <div class="metrics">
+     <div class="metric"><div class="label">スコア</div><strong id="score">0</strong></div>
+     <div class="metric"><div class="label">ベスト</div><strong id="best">—</strong></div>
+     <div class="metric"><div class="label">最大傾斜</div><strong id="maxTilt">—</strong></div>
+     <div class="metric"><div class="label">クリア</div><strong id="clear">未挑戦</strong></div>
+    </div>
+    <p class="hint" id="replayText">プレイ後、走行ルートを緑・黄・赤で振り返れます。</p>
+    <button id="replayBtn" class="secondary" style="width:100%" disabled>リプレイ表示</button>
+   </div>
+  </div>
+ </div>
+ <div class="panel">
+  <div class="section-title">HOW TO PLAY</div>
+  <div class="hint">① スマホを水平にして校正　② センサーを接続　③ スタート　④ 水平を保ってボールを前進させる。コースモードでは壁や障害物に注意し、ゴールを目指します。</div>
+ </div>
+ <footer>安全上の注意：このゲームはスマホ単体で行う模擬トレーニングです。実際のチェーンソーにスマホを取り付けたり、稼働中の機械を使って練習したりしないでください。ゲームの成績は実作業の安全技能を証明するものではありません。角度表示は端末の向き・センサー精度により差が生じます。</footer>
+</div>
+<div id="toast"></div>
+<script>
+(()=>{
+const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
+let mode='training',sensor=false,sim=false,running=false,finished=false,replay=false;
+let rawX=0,rawY=0,zeroX=0,zeroY=0,x=0,y=0,ballX=.5,ballY=.78,progress=0,elapsed=0,good=0,total=0,score=0,maxTilt=0,last=0,raf=0,path=[],lastSample=0;
+const configs=[
+ {tol:5,duration:10,speed:.055,name:'LEVEL 1・やさしい'},
+ {tol:3.5,duration:18,speed:.048,name:'LEVEL 2・標準'},
+ {tol:2,duration:25,speed:.042,name:'LEVEL 3・チャレンジ'}
+];
+let course=0;
+const courses=[
+ {name:'STRAIGHT / 一本道',walls:[[.12,.12,.76,.035],[.12,.12,.035,.76],[.845,.12,.035,.76],[.12,.845,.76,.035]],start:[.5,.78],goal:[.5,.18],tol:5},
+ {name:'TURN / カーブ',walls:[[.12,.12,.76,.035],[.12,.12,.035,.76],[.845,.12,.035,.76],[.12,.845,.76,.035],[.12,.48,.52,.035],[.62,.48,.035,.36]],start:[.25,.78],goal:[.76,.25],tol:4},
+ {name:'MAZE / 迷路',walls:[[.08,.08,.84,.025],[.08,.08,.025,.84],[.895,.08,.025,.84],[.08,.895,.84,.025],[.08,.68,.52,.025],[.38,.42,.52,.025],[.18,.22,.025,.46],[.72,.22,.025,.2],[.58,.68,.025,.22]],start:[.15,.82],goal:[.82,.18],tol:3}
+];
+function toast(t){$('toast').textContent=t;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2100)}
+function draw(){
+ const W=600,H=600;ctx.clearRect(0,0,W,H);
+ ctx.fillStyle='#0c1928';ctx.fillRect(0,0,W,H);
+ ctx.strokeStyle='#1d3449';ctx.lineWidth=1;
+ for(let i=30;i<600;i+=30){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i,600);ctx.stroke();ctx.beginPath();ctx.moveTo(0,i);ctx.lineTo(600,i);ctx.stroke()}
+ // target rings
+ ctx.save();ctx.translate(300,300);[230,170,110,50].forEach((r,i)=>{ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.strokeStyle=i===3?'#527b86':'#29465c';ctx.setLineDash(i===0?[5,9]:[]);ctx.stroke()});ctx.restore();ctx.setLineDash([]);
+ if(mode==='course'){
+  const c=courses[course];ctx.fillStyle='#263d51';c.walls.forEach(([a,b,w,h])=>{ctx.fillRect(a*600,b*600,w*600,h*600);ctx.strokeStyle='#45647b';ctx.strokeRect(a*600,b*600,w*600,h*600)});
+  ctx.fillStyle='#c5f36b';ctx.beginPath();ctx.arc(c.goal[0]*600,c.goal[1]*600,17,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#172b3c';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('GOAL',c.goal[0]*600,c.goal[1]*600+4);
+ }
+ if(replay&&path.length>1){
+  for(let i=1;i<path.length;i++){let p=path[i],q=path[i-1];ctx.beginPath();ctx.moveTo(q.px*600,q.py*600);ctx.lineTo(p.px*600,p.py*600);ctx.lineWidth=8;ctx.lineCap='round';ctx.strokeStyle=p.err<2.5?'#c5f36b':p.err<5?'#ffd166':'#ff6b6b';ctx.stroke()}
+ }
+ const px=ballX*600,py=ballY*600;
+ ctx.save();ctx.shadowColor='#c5f36b';ctx.shadowBlur=24;ctx.fillStyle='#c5f36b';ctx.beginPath();ctx.arc(px,py,18,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;ctx.fillStyle='#f7ffe9';ctx.beginPath();ctx.arc(px-5,py-6,5,0,Math.PI*2);ctx.fill();ctx.restore();
+ ctx.fillStyle='#9bb2c4';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText('TOP VIEW',300,575);
+}
+function setAngles(){ $('xVal').textContent=x.toFixed(1)+'°';$('yVal').textContent=y.toFixed(1)+'°';}
+function calibration(){zeroX=rawX;zeroY=rawY;toast('水平基準を設定しました');}
+function onOrientation(e){
+ if(e.gamma==null||e.beta==null)return;
+ // Device orientation: gamma is left/right, beta is front/back. Baseline is user-calibrated.
+ rawX=e.gamma;rawY=e.beta;
+ if(!sensor)return;
+ x=rawX-zeroX;y=rawY-zeroY;setAngles();
+}
+window.addEventListener('deviceorientation',onOrientation,true);
+async function connect(){
+ try{
+  if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+   const p=await DeviceOrientationEvent.requestPermission();if(p!=='granted')throw Error('許可されませんでした');
+  }
+  sensor=true;sim=false;$('sensorStatus').textContent='センサー接続中';$('sensorStatus').style.color='var(--lime)';$('simBtn').textContent='デモ操作 OFF';toast('センサーを接続しました。水平を校正してください');
+ }catch(e){toast('センサーを利用できません。HTTPS環境と許可を確認してください');}
+}
+function start(){
+ if(running)return;
+ if(!sensor&&!sim){toast('先にセンサー接続またはデモ操作をONにしてください');return}
+ running=true;finished=false;replay=false;elapsed=0;good=0;total=0;score=0;maxTilt=0;path=[];last=performance.now();lastSample=0;
+ ballX=.5;ballY=.78;progress=0;
+ if(mode==='course'){const c=courses[course];ballX=c.start[0];ballY=c.start[1]}
+ $('gameState').textContent='RUNNING';$('startBtn').textContent='プレイ中';$('replayBtn').disabled=true;$('clear').textContent='挑戦中';$('replayText').textContent='プレイ終了後にルートを確認できます。';
+ raf=requestAnimationFrame(loop);
+}
+function end(clear){
+ running=false;finished=true;cancelAnimationFrame(raf);$('gameState').textContent=clear?'CLEAR':'FINISH';$('startBtn').textContent='もう一度プレイ';$('clear').textContent=clear?'CLEAR':'未達成';$('score').textContent=Math.round(score);$('maxTilt').textContent=maxTilt.toFixed(1)+'°';$('replayBtn').disabled=path.length<2;
+ const key='hb-best-'+mode+'-'+$('challenge').value+'-'+$('level').value;
+ const old=Number(localStorage.getItem(key)||0);if(score>old){localStorage.setItem(key,String(Math.round(score)));$('best').textContent=Math.round(score)}else $('best').textContent=old||'—';
+ $('replayText').textContent='リプレイでは緑＝安定、黄＝注意、赤＝大きな傾きを表示します。';
+ toast(clear?'ステージクリア！':'チャレンジ終了');
+}
+function loop(now){
+ if(!running)return;
+ const dt=Math.min(.05,(now-last)/1000);last=now;elapsed+=dt;
+ const cfg=configs[Number($('level').value)];
+ const tol=mode==='course'?courses[course].tol:cfg.tol;
+ const ax=$('challenge').value==='y'?0:x, ay=$('challenge').value==='x'?0:y;
+ const err=Math.hypot(ax,ay);
+ maxTilt=Math.max(maxTilt,Math.hypot(x,y));
+ const goodNow=Math.abs(ax)<=tol&&Math.abs(ay)<=tol;
+ total+=dt;if(goodNow)good+=dt;
+ // Forward progress is strongest near level; tilt creates drift. Course mode requires following the path.
+ const forward=Math.max(.05,1-err/(tol*2.2));
+ if(mode==='training'){
+  ballX=.5+Math.max(-.38,Math.min(.38,x/22));
+  ballY=.78-progress*.58;
+  progress+=dt*cfg.speed*forward;
+  if(progress>=1){end(true);return}
+ }else{
+  const c=courses[course];
+  // A fixed forward drive plus tilt steering; course is a top-down track.
+  ballX+=(-x/90)*dt*1.7;
+  ballY-=dt*.12*forward;
+  // Guide the intended path gradually: straight/turn/maze use simple waypoint-like target steering.
+  const tx=c.goal[0],ty=c.goal[1];
+  if(course>0){ballX+=(tx-ballX)*dt*.11;ballY+=(ty-ballY)*dt*.055}
+  ballX=Math.max(.06,Math.min(.94,ballX));ballY=Math.max(.06,Math.min(.94,ballY));
+  // Wall collision
+  const hit=c.walls.some(([a,b,w,h])=>ballX>a-.025&&ballX<a+w+.025&&ballY>b-.025&&ballY<b+h+.025);
+  if(hit){end(false);return}
+  if(Math.hypot(ballX-tx,ballY-ty)<.045){end(true);return}
+  if(elapsed>70){end(false);return}
+ }
+ if(goodNow){score+=dt*(10+Math.max(0,tol-err)*2)}
+ if(now-lastSample>90){path.push({px:ballX,py:ballY,err});lastSample=now}
+ $('rate').textContent=(100*good/Math.max(total,.01)).toFixed(0)+'%';
+ $('time').textContent=mode==='training'?Math.max(0,cfg.duration-elapsed).toFixed(1)+'s':elapsed.toFixed(1)+'s';
+ $('quality').textContent=goodNow?'STABLE':err<tol*1.8?'ADJUST':'TILT';
+ $('qualityBar').style.width=Math.max(0,Math.min(100,100*(1-err/(tol*2.5))))+'%';
+ $('score').textContent=Math.round(score);$('maxTilt').textContent=maxTilt.toFixed(1)+'°';
+ if(mode==='training'&&elapsed>=cfg.duration){end(true);return}
+ draw();raf=requestAnimationFrame(loop);
+}
+function reset(){running=false;cancelAnimationFrame(raf);finished=false;replay=false;elapsed=0;path=[];ballX=.5;ballY=.78;score=0;$('gameState').textContent='READY';$('startBtn').textContent='スタート';$('time').textContent='—';$('rate').textContent='—%';$('score').textContent='0';$('maxTilt').textContent='—';$('clear').textContent='未挑戦';$('replayBtn').disabled=true;draw()}
+document.querySelectorAll('[data-mode]').forEach(b=>b.addEventListener('click',()=>{
+ document.querySelectorAll('[data-mode]').forEach(x=>x.classList.remove('active'));b.classList.add('active');mode=b.dataset.mode;course=0;
+ $('challenge').disabled=mode==='course';$('level').disabled=mode==='course';
+ $('stageName').textContent=mode==='training'?'TRAINING / '+configs[Number($('level').value)].name:'COURSE / '+courses[course].name;
+ $('gameHint').textContent=mode==='training'?'許容範囲内で水平を保ち、制限時間を達成しよう。':'水平を保ちながらボールを前進させ、壁を避けてゴールを目指そう。';reset();
+}));
+$('challenge').addEventListener('change',reset);$('level').addEventListener('change',()=>{$('stageName').textContent='TRAINING / '+configs[Number($('level').value)].name;reset()});
+$('sensorBtn').addEventListener('click',connect);$('calibrateBtn').addEventListener('click',calibration);
+$('simBtn').addEventListener('click',()=>{sim=!sim;if(sim){sensor=false;$('sensorStatus').textContent='デモ操作中';$('simBtn').textContent='デモ操作 ON';toast('画面上の操作パッドで角度を調整できます')}else{$('sensorStatus').textContent='センサー未接続';$('simBtn').textContent='デモ操作 ON'}});
+$('startBtn').addEventListener('click',start);$('resetBtn').addEventListener('click',reset);
+$('replayBtn').addEventListener('click',()=>{replay=true;draw();toast('リプレイ表示：緑・黄・赤で傾きを確認')});
+canvas.addEventListener('pointerdown',e=>{
+ if(!sim||!running)return;
+ const r=canvas.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
+ x=(px-.5)*35;y=(.5-py)*35;setAngles();
+});
+canvas.addEventListener('pointermove',e=>{if(!sim||!running||e.buttons===0)return;const r=canvas.getBoundingClientRect();x=((e.clientX-r.left)/r.width-.5)*35;y=(.5-(e.clientY-r.top)/r.height)*35;setAngles()});
+draw();setAngles();
+})();
+</script>
+</body></html>
